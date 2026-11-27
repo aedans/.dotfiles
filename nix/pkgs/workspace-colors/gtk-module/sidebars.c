@@ -4,7 +4,9 @@
 // background behind the sidebar, for the shell to blur (Blur my Shell's
 // application blur), and paint the content over it. Panes come and go as
 // they're mapped and unmapped, and as split views collapse, so each change
-// rechecks the window once it's idle.
+// rechecks the window once it's idle. In power saver mode Blur my Shell pauses
+// its blur (its default power-saver setting), so no window wears the class and
+// sidebars stay solid rather than show the windows behind them unblurred;
 //
 // !!! On GNOME 51 (GTK 4.24) this is probably unnecessary: the stylesheets can
 // blur the sidebar itself with backdrop-filter; see nix/de/gnome.nix. !!!
@@ -16,6 +18,8 @@
 #define PANE_CLASS "sidebar-pane"
 #define PENDING_KEY "workspace-theme-sidebar-pending"
 #define WATCHED_KEY "workspace-theme-sidebar-watched"
+
+static GPowerProfileMonitor *power_profile_monitor;
 
 static gboolean is_split_view(GtkWidget *widget)
 {
@@ -41,7 +45,9 @@ static gboolean update(gpointer data)
 {
     GtkWidget *window = data;
     g_object_set_data(G_OBJECT(window), PENDING_KEY, NULL);
-    gboolean sidebar = shows_sidebar(window);
+    gboolean sidebar = 
+    !g_power_profile_monitor_get_power_saver_enabled(power_profile_monitor) &&
+        shows_sidebar(window);
     if (sidebar != gtk_widget_has_css_class(window, SIDEBAR_CLASS)) {
         (sidebar ? widget_add_class : widget_remove_class)(window, SIDEBAR_CLASS);
         g_debug("%s: %s sidebar", G_OBJECT_TYPE_NAME(window), sidebar ? "shows" : "no longer shows");
@@ -80,8 +86,19 @@ static gboolean on_map_change(GSignalInvocationHint *hint, guint n_params, const
     return TRUE;
 }
 
+static void on_power_saver_changed(GObject *monitor, GParamSpec *pspec, gpointer data)
+{
+    GList *toplevels = gtk_window_list_toplevels();
+    for (GList *l = toplevels; l; l = l->next)
+        queue_update(l->data);
+    g_list_free(toplevels);
+}
+
 void sidebars_setup(void)
 {
+    power_profile_monitor = g_power_profile_monitor_dup_default();
+    g_signal_connect(power_profile_monitor, "notify::power-saver-enabled",
+                     G_CALLBACK(on_power_saver_changed), NULL);
     g_type_class_ref(GTK_TYPE_WIDGET);
     g_signal_add_emission_hook(g_signal_lookup("map", GTK_TYPE_WIDGET), 0, on_map_change, NULL, NULL);
     g_signal_add_emission_hook(g_signal_lookup("unmap", GTK_TYPE_WIDGET), 0, on_map_change, NULL, NULL);

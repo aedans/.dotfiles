@@ -40,7 +40,8 @@ let
 
   # Windows showing a sidebar beside their content (see gtk-module/sidebars.c)
   # let the shell's blur through it, tinted by its color at this opacity,
-  # unless they fill the screen, as the top bar turns solid against them.
+  # unless they fill the screen, as the top bar turns solid against them, or
+  # power saver mode pauses the blur.
   # !!! On GNOME 51 (GTK 4.24), blur here with backdrop-filter instead of Blur
   # my Shell blurring behind whole windows; see nix/de/gnome.nix. !!!
   sidebarWindow = "window.ws-sidebar:not(.maximized):not(.fullscreen)";
