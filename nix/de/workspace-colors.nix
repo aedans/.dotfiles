@@ -81,6 +81,10 @@ in
   # The extension's generated library types, for editors (see its
   # install-types.sh).
   system.build.workspaceColorsTypes = extension.types;
+  # Containers that see only the home directory and the store, such as Steam's
+  # pressure-vessel, find the cursor theme here, or fall back to X11's.
+  home-manager.users.hans.xdg.dataFile."icons/${cursors.themeName}".source =
+    "${cursors}/share/icons/${cursors.themeName}";
   # GTK finds the module through GTK_PATH, which covers the system profile; Qt
   # finds the plugins through the system profile's bin in PATH.
   environment.systemPackages = [ sessionMode gtkModule ] ++ qtPlugins;
