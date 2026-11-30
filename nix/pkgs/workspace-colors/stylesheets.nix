@@ -39,11 +39,9 @@ let
   '';
 
   # Windows showing a sidebar beside their content (see gtk-module/sidebars.c)
-  # let the shell's blur through it, tinted by its color at this opacity,
-  # unless they fill the screen, as the top bar turns solid against them, or
-  # power saver mode pauses the blur.
-  # !!! On GNOME 51 (GTK 4.24), blur here with backdrop-filter instead of Blur
-  # my Shell blurring behind whole windows; see nix/de/gnome.nix. !!!
+  # show what's behind them through it, blurred by mutter and tinted by its
+  # color at this opacity, unless they fill the screen, as the top bar turns
+  # solid against them, or power saver mode is on.
   sidebarWindow = "window.ws-sidebar:not(.maximized):not(.fullscreen)";
   sidebarOpacity = 0.7;
   translucentSidebarVariables = { ui, ... }: ''
@@ -77,7 +75,7 @@ let
     }
   '') + ''
 
-    /* The window is clear behind the sidebar, which shows the shell's blur
+    /* The window is clear behind the sidebar, which shows mutter's blur
      * through its translucent color, and the content paints the window's color
      * over it. */
     window.ws-sidebar.background {
@@ -92,6 +90,12 @@ let
     window.ws-sidebar .sidebar-pane {
       box-shadow: none;
       transition: background-color 250ms cubic-bezier(0.33, 1, 0.68, 1);
+    }
+    /* GTK asks mutter to blur what's behind the window wherever a backdrop
+     * blur of at least 20px covers its clear background
+     * (ext-background-effect-v1); mutter blurs with its own radius. */
+    ${sidebarWindow} .sidebar-pane {
+      backdrop-filter: blur(24px);
     }
 
     /* Ptyxis colors its window from the terminal palette with concrete colors,

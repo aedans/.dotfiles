@@ -1,1 +1,6 @@
 __pycache__/
+# nix build
+result
+# The VM (see nix/vm.nix)
+*.qcow2
+vm-journal/

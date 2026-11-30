@@ -1,7 +1,10 @@
 import Clutter from 'gi://Clutter';
 import {WINDOW_ANIMATION_TIME} from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 
+import type {Weights} from './color.js';
+import type {NonEmpty} from './nonEmpty.js';
 import {watchWorkspacePosition} from './position.js';
+import type {Scheme} from './schemes.js';
 
 // The colors of what stays on screen while workspaces slide (the top bar, the
 // dock, the cursor) fade together to the scheme of the workspace they're
@@ -12,48 +15,52 @@ import {watchWorkspacePosition} from './position.js';
 // workspaces in between. GTK applications fade the same way (see
 // stylesheets.nix and gtk-module/terminal.c).
 
+export type FadeHandlers = {
+    // Each blend shown, starting with the scheme of the workspace the shell
+    // starts on.
+    onFade: (weights: Weights) => void;
+};
+
 export const FADE_TIME = WINDOW_ANIMATION_TIME;
 
-function only(length, index) {
+function only(length: number, index: number): Weights {
     return Array.from({length}, (_, i) => (i === index ? 1 : 0));
 }
 
-function mix(from, to, t) {
-    return from.map((w, i) => w + (to[i] - w) * t);
+function mix(from: Weights, to: Weights, t: number): Weights {
+    return from.map((w, i) => w + ((to[i] ?? w) - w) * t);
 }
 
-// onFade sees each blend shown, starting with the scheme of the workspace the
-// shell starts on.
-export function watchSchemeFade(schemes, {onFade}) {
-    let shown = null;
-    const show = weights => {
+export function watchSchemeFade(schemes: NonEmpty<Scheme>, {onFade}: FadeHandlers): () => void {
+    let shown: Weights | null = null;
+    const show = (weights: Weights) => {
         shown = weights;
         onFade(weights);
     };
 
-    let timeline = null;
+    let timeline: Clutter.Timeline | null = null;
     const stopFading = () => {
         timeline?.stop();
         timeline = null;
     };
-    const fadeTo = target => {
+    const fadeTo = (from: Weights, target: Weights) => {
         stopFading();
-        const from = shown;
-        timeline = new Clutter.Timeline({actor: global.stage, duration: FADE_TIME});
-        timeline.set_progress_mode(Clutter.AnimationMode.EASE_OUT_CUBIC);
-        timeline.connect('new-frame', () => show(mix(from, target, timeline.get_progress())));
-        timeline.connect('completed', () => {
+        const fade = new Clutter.Timeline({actor: global.stage, duration: FADE_TIME});
+        fade.set_progress_mode(Clutter.AnimationMode.EASE_OUT_CUBIC);
+        fade.connect('new-frame', () => show(mix(from, target, fade.get_progress())));
+        fade.connect('completed', () => {
             timeline = null;
             show(target);
         });
-        timeline.start();
+        timeline = fade;
+        fade.start();
     };
 
     const stopWatching = watchWorkspacePosition({
         onHeading: index => {
             const target = only(schemes.length, index % schemes.length);
             if (shown)
-                fadeTo(target);
+                fadeTo(shown, target);
             else
                 show(target);
         },

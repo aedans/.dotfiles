@@ -1,14 +1,14 @@
 /* The extension's static rules; default.nix appends a ws-<theme> rule per
- * theme, which shellTheme.js gives the shell. */
+ * theme, which shellTheme.ts gives the shell. */
 
 /* While a theme change is in flight, every widget crossfades to its new
  * colors as long as the top bar's and GTK applications' fades take (see
- * fade.js); otherwise their own transitions (hover etc.) are kept. */
+ * fade.ts); otherwise their own transitions (hover etc.) are kept. */
 .ws-animating * {
   transition-duration: 250ms;
 }
 
-/* Painted by chrome.js as their actors' background colors. St's transition
+/* Painted by chrome.ts as their actors' background colors. St's transition
  * is off: it would crossfade the style set once. */
 #panel,
 #overviewGroup {
@@ -16,9 +16,9 @@
   transition-duration: 0ms;
 }
 
-/* Recolored by chrome.js's colorize effect. The border takes its color, as
+/* Recolored by chrome.ts's colorize effect. The border takes its color, as
  * dash-to-dock's does. Blur my Shell's dock classes would clear it with
- * !important; chrome.js makes it translucent instead. */
+ * !important; chrome.ts makes it translucent instead. */
 #dashtodockContainer #dash .dash-background {
   background-color: white !important;
   border-color: white;

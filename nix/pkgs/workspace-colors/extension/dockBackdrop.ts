@@ -1,14 +1,21 @@
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import GObject from 'gi://GObject';
-import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import type {Wallpaper} from './backgrounds.js';
+import type {NonEmpty} from './nonEmpty.js';
 import {createWallpaperStrip} from './wallpaperStrip.js';
 
 // What a dash-to-dock dock shows through its background while translucent: its
-// monitor's wallpapers (see wallpaperStrip.js), rounded like the background
+// monitor's wallpapers (see wallpaperStrip.ts), rounded like the background
 // and following it as the dock slides in and out.
+
+// The actor's opacity is the backdrop's.
+export type DockBackdrop = {
+    actor: Clutter.Actor;
+    destroy: () => void;
+};
 
 // Fades out what it's applied to past a rounded rectangle filling it, of size
 // and radius in its own pixels, smoothing the edge over a pixel. Clutter
@@ -39,57 +46,56 @@ cogl_color_out *= a >= 1.0 ? 1.0 : (1.0 - overOpacity) * a / (1.0 - overOpacity 
 // by 3 pixels, and ending past it (see _clutter_actor_box_enlarge_for_effects
 // in mutter). It pads what the actor paints, which here is its own box, as
 // the strip is clipped to it.
-function texture(length) {
+function texture(length: number): [start: number, extent: number] {
     const extent = Math.round(length) + 3;
     return [Math.ceil(length + 0.75) - extent, extent];
 }
 
-// GNOME requires effects with their own shaders to be GObject subclasses.
+// GNOME requires effects with their own shaders to be GObject subclasses of
+// Clutter.ShaderEffect, which builds one snippet per subclass; its code runs
+// after the texture's own color, as cogl_color_out.
 const RoundedCorners = GObject.registerClass(
-class RoundedCorners extends Shell.GLSLEffect {
-    _init() {
-        super._init();
-        this._sizeLocation = this.get_uniform_location('size');
-        this._radiusLocation = this.get_uniform_location('radius');
-        this._textureOriginLocation = this.get_uniform_location('textureOrigin');
-        this._textureSizeLocation = this.get_uniform_location('textureSize');
-        this._overOpacityLocation = this.get_uniform_location('overOpacity');
-        this._shape = null;
-        this._overOpacity = null;
+class RoundedCorners extends Clutter.ShaderEffect {
+    private shape: string | null = null;
+    private overOpacity: number | null = null;
+
+    override vfunc_get_static_snippet(): Cogl.Snippet {
+        return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, CORNERS_DECLARATIONS, CORNERS_CODE);
     }
 
-    vfunc_build_pipeline() {
-        this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, CORNERS_DECLARATIONS, CORNERS_CODE, false);
-    }
-
-    setShape(width, height, radius) {
+    setShape(width: number, height: number, radius: number) {
         const shape = `${width} ${height} ${radius}`;
-        if (shape === this._shape)
+        if (shape === this.shape)
             return;
-        this._shape = shape;
-        this.set_uniform_float(this._sizeLocation, 2, [width, height]);
-        this.set_uniform_float(this._radiusLocation, 1, [Math.min(radius, width / 2, height / 2)]);
+        this.shape = shape;
+        this.set_uniform_float('size', 2, [width, height]);
+        this.set_uniform_float('radius', 1, [Math.min(radius, width / 2, height / 2)]);
         const [x, w] = texture(width);
         const [y, h] = texture(height);
-        this.set_uniform_float(this._textureOriginLocation, 2, [x, y]);
-        this.set_uniform_float(this._textureSizeLocation, 2, [w, h]);
+        this.set_uniform_float('textureOrigin', 2, [x, y]);
+        this.set_uniform_float('textureSize', 2, [w, h]);
         this.queue_repaint();
     }
 
     // The opacity of what's over it, from 0 to 1.
-    setOverOpacity(opacity) {
-        if (opacity === this._overOpacity)
+    setOverOpacity(opacity: number) {
+        if (opacity === this.overOpacity)
             return;
-        this._overOpacity = opacity;
-        this.set_uniform_float(this._overOpacityLocation, 1, [opacity]);
+        this.overOpacity = opacity;
+        this.set_uniform_float('overOpacity', 1, [opacity]);
         this.queue_repaint();
     }
 });
 
-// Returns {actor, destroy}; the actor's opacity is the backdrop's.
-export function showDockBackdrop(schemes, dash, monitorIndex) {
-    const background = dash._background;
-    const strip = createWallpaperStrip(schemes, () => monitorIndex);
+// dash: the dock's dash; background: the dash's background, which the
+// wallpapers go behind.
+export function showDockBackdrop(
+    wallpapers: NonEmpty<Wallpaper>,
+    dash: St.Widget,
+    background: St.Widget,
+    monitorIndex: number,
+): DockBackdrop {
+    const strip = createWallpaperStrip(wallpapers, () => monitorIndex);
     // The dash fills its expanding children's room, less their margins, and
     // centers the rest at their own size, which the background's fills. With
     // the background's margins, expanding fills the same in the same layout
@@ -99,8 +105,10 @@ export function showDockBackdrop(schemes, dash, monitorIndex) {
     // size, so it's bound to this, laid out before it.
     const actor = new Clutter.Actor({x_expand: true, y_expand: true});
     const fit = () => {
-        const sides = ['margin_top', 'margin_right', 'margin_bottom', 'margin_left'];
-        actor.set(Object.fromEntries(sides.map(side => [side, background[side]])));
+        actor.margin_top = background.margin_top;
+        actor.margin_right = background.margin_right;
+        actor.margin_bottom = background.margin_bottom;
+        actor.margin_left = background.margin_left;
     };
     fit();
     strip.actor.add_constraint(new Clutter.BindConstraint({

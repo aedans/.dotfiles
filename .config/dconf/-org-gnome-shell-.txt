@@ -16,7 +16,7 @@ tray-pos='right'
 application-list=['firefox.desktop:1', 'discord.desktop:1', 'slack.desktop:1', 'code.desktop:2', 'idea-community.desktop:2', 'teams-for-linux.desktop:1', 'steam.desktop:3', 'startcenter.desktop:2', 'writer.desktop:2', 'calc.desktop:2', 'impress.desktop:2', 'draw.desktop:2', 'math.desktop:2', 'base.desktop:2']
 
 [extensions/blur-my-shell/applications]
-blur=true
+blur=false
 blur-on-overview=true
 dynamic-opacity=false
 enable-all=true
@@ -35,7 +35,7 @@ blur=false
 
 [extensions/codexbar]
 first-run=false
-providers='[{"id":"claude","name":"Claude","command":"/home/hans/.local/bin/codexbar --provider claude --source oauth --format json","useApi":false}]'
+providers='[{"id":"claude","name":"Claude","command":"/home/hans/.local/bin/codexbar --provider claude --source oauth --format json","useApi":false,"showInPanel":true}]'
 
 [extensions/custom-accent-colors]
 accent-color='blue'

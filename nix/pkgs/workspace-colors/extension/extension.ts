@@ -11,9 +11,11 @@ import {enableWindowThemes} from './windowThemes.js';
 // It stays enabled on the lock screen (session-modes in metadata.json), which
 // otherwise falls back to the first workspace's colors and background.
 export default class WorkspaceColors extends Extension {
-    enable() {
+    private disablers: (() => void)[] = [];
+
+    override enable() {
         const schemes = readSchemes(this.dir);
-        this._disablers = [
+        this.disablers = [
             enableBackgrounds(schemes),
             enableChrome(schemes),
             enableCursor(this.dir, schemes),
@@ -22,8 +24,8 @@ export default class WorkspaceColors extends Extension {
         ];
     }
 
-    disable() {
-        this._disablers.reverse().forEach(disable => disable());
-        this._disablers = null;
+    override disable() {
+        this.disablers.reverse().forEach(disable => disable());
+        this.disablers = [];
     }
 }

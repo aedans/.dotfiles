@@ -19,7 +19,6 @@ let
     text_color = ui.text;
     selected_bg_color = ui.accent;
     selected_fg_color = ui.accentForeground;
-    accent_color = ui.accentText;
     borders_color = ui.border;
     link_color = ui.accentText;
     headerbar_bg_color = ui.raised;

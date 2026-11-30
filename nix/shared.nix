@@ -25,7 +25,8 @@
       vscode
       jetbrains.idea
       discord
-      gnome-secrets
+      # 26.11's pykcs11 fails to build with Python 3.14 (PyInt_FromLong)
+      pkgs-unstable.gnome-secrets
       git
       gh
       python3
@@ -71,7 +72,7 @@
     steam = {
       enable = true;
       # home/steam.nix configures Millennium's theme
-      package = import ./pkgs/steam-with-millennium.nix { inherit pkgs pkgs-unstable; };
+      package = pkgs.steamWithMillennium;
       extraCompatPackages = [ pkgs.proton-ge-bin pkgs.proton-cachyos ];
       remotePlay.openFirewall = true; 
       dedicatedServer.openFirewall = true;

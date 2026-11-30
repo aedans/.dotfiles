@@ -78,6 +78,9 @@ in
   }];
 
   users.users.hans.packages = [ extension cursors ];
+  # The extension's generated library types, for editors (see its
+  # install-types.sh).
+  system.build.workspaceColorsTypes = extension.types;
   # GTK finds the module through GTK_PATH, which covers the system profile; Qt
   # finds the plugins through the system profile's bin in PATH.
   environment.systemPackages = [ sessionMode gtkModule ] ++ qtPlugins;

@@ -1,15 +1,12 @@
 // A window wears "ws-sidebar" while it shows a sidebar beside its content: a
 // mapped .sidebar-pane, which libadwaita's split views give their sidebar
 // unless it's collapsed over the content. The stylesheets clear such windows'
-// background behind the sidebar, for the shell to blur (Blur my Shell's
-// application blur), and paint the content over it. Panes come and go as
-// they're mapped and unmapped, and as split views collapse, so each change
-// rechecks the window once it's idle. In power saver mode Blur my Shell pauses
-// its blur (its default power-saver setting), so no window wears the class and
-// sidebars stay solid rather than show the windows behind them unblurred;
-//
-// !!! On GNOME 51 (GTK 4.24) this is probably unnecessary: the stylesheets can
-// blur the sidebar itself with backdrop-filter; see nix/de/gnome.nix. !!!
+// background behind the sidebar, which asks mutter to blur what's behind it
+// there, and paint the content over it; GTK's CSS can't select a window by
+// what it contains. Panes come and go as they're mapped and unmapped, and as
+// split views collapse, so each change rechecks the window once it's idle. In
+// power saver mode no window wears the class, so sidebars stay solid and
+// mutter blurs nothing.
 #define G_LOG_DOMAIN "workspace-theme"
 #include "sidebars.h"
 #include "toolkit.h"

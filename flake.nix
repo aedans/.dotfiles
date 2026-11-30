@@ -2,18 +2,18 @@
   description = "A simple NixOS flake";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     # MTGO's wine carries patches, so it has no binary cache; pinned so that
     # updating nixpkgs doesn't recompile it
     nixpkgs-wine.url = "github:NixOS/nixpkgs/cf5e76507c6e23b59f7e0ffcc7baa2a39ddd8442";
     chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
     stylix = {
-      url = "github:nix-community/stylix/release-26.05";
+      url = "github:nix-community/stylix"; # TODO: release-26.11 once cut
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager"; # TODO: release-26.11 once cut
       inputs.nixpkgs.follows = "nixpkgs";
     };
     llm-agents = {

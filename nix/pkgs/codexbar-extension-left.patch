@@ -1,0 +1,11 @@
+--- a/extension.js
++++ b/extension.js
+@@ -141,7 +141,7 @@
+     });
+     this._indicator.menu.box.add_child(this._contentBox);
+ 
+-    Main.panel.addToStatusArea(this.uuid, this._indicator);
++    Main.panel.addToStatusArea(this.uuid, this._indicator, -1, "left");
+ 
+     this._activeProviderIndex = 0;
+     this._providersData = [];

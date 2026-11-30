@@ -8,22 +8,27 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 // leaves the old one, so it heads there from the start; a swipe heads to
 // whichever workspace is nearer, until it activates one.
 
+export type PositionHandlers = {
+    onMove?: (position: number) => void;
+    onHeading?: (index: number) => void;
+};
+
 // After a switch, how long to wait for the position to arrive before assuming
 // it never will (e.g. with animations disabled).
 const SETTLE_FALLBACK_MS = 500;
 
-export function watchWorkspacePosition({onMove = () => {}, onHeading = () => {}}) {
+export function watchWorkspacePosition({onMove = () => {}, onHeading = () => {}}: PositionHandlers): () => void {
     const workspaces = global.workspace_manager;
-    let headingIndex = null;
+    let headingIndex: number | null = null;
     // Whether a switch has activated a workspace the position hasn't reached.
     let switching = false;
-    const head = index => {
+    const head = (index: number) => {
         if (index !== headingIndex) {
             headingIndex = index;
             onHeading(index);
         }
     };
-    const update = position => {
+    const update = (position: number) => {
         onMove(position);
         const index = Math.round(position);
         // A switch may still report the workspace it leaves.

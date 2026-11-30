@@ -4,16 +4,19 @@
 # themes: see themes.nix. workspaces: theme names, one per workspace;
 # workspaces past the end wrap around. cursorAccent: the color the cursor
 # theme draws its accent with, which each workspace recolors.
-{ lib, stdenvNoCC, runCommand, imagemagick, writeText, themes, workspaces, cursorAccent }:
+{ lib, stdenvNoCC, callPackage, runCommand, imagemagick, writeText, themes, workspaces, cursorAccent }:
 let
   uuid = "workspace-colors@hans";
+
+  # The extension's JavaScript, compiled from extension/.
+  compiled = callPackage ./extension { };
 
   # Screen shapes an anchored wallpaper is cropped for; each monitor shows the
   # closest crop, which GNOME can only zoom about its center.
   shapes = [ [ 16 9 ] [ 16 10 ] [ 21 9 ] [ 32 9 ] [ 3 2 ] [ 4 3 ] [ 5 4 ] ];
   shapeName = shape: "${toString (lib.elemAt shape 0)}x${toString (lib.elemAt shape 1)}";
 
-  # A crop as the top bar's backdrop (see panelBackdrop.js): blurred and
+  # A crop as the top bar's backdrop (see panelBackdrop.ts): blurred and
   # darkened as Blur my Shell's default blur does, and shrunk, since GNOME's
   # zooming it back up to fill the monitor can't lose any detail it still has.
   # The blur's spread is a fraction of the image's height, so it looks the
@@ -98,18 +101,19 @@ stdenvNoCC.mkDerivation {
   pname = "gnome-shell-extension-workspace-colors";
   version = "1";
   src = lib.fileset.toSource {
-    root = ./.;
-    fileset = lib.fileset.unions [ ./metadata.json ./stylesheet.css (lib.fileset.fileFilter (f: f.hasExt "js") ./.) ];
+    root = ./extension;
+    fileset = lib.fileset.unions [ ./extension/metadata.json ./extension/stylesheet.css ];
   };
   installPhase = ''
     dir=$out/share/gnome-shell/extensions/${uuid}
-    install -Dm644 -t $dir metadata.json *.js
+    install -Dm644 -t $dir metadata.json ${compiled}/*.js
     install -Dm644 ${writeText "schemes.json" (builtins.toJSON schemes)} $dir/schemes.json
     install -Dm644 ${writeText "cursor.json" (builtins.toJSON { accent = cursorAccent; })} $dir/cursor.json
     cat stylesheet.css ${writeText "themes.css" themeRules} > $dir/stylesheet.css
   '';
   passthru = {
     extensionUuid = uuid;
+    inherit (compiled) types;
     inherit startupCss;
   };
 }

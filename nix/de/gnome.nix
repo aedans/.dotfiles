@@ -2,22 +2,13 @@
 let
   codexbar = pkgs.callPackage ../pkgs/codexbar.nix { };
   colloidIcons = pkgs.callPackage ../pkgs/colloid-icons.nix { };
-  # !!! OPTIMIZE ME, AND REVISIT ON GNOME 51 !!!
-  # Blur my Shell blurs live, every frame, behind every window (only sidebars
-  # let it show; see workspace-colors' stylesheets.nix), and the paint-below
-  # patch stops mutter from skipping what's hidden behind those windows.
-  # That's measurably more CPU in the VM when dragging windows and switching
-  # workspaces. On GNOME 51 (NixOS 26.11):
-  # - Drop Blur my Shell's application blur, the paint-below patch and probably
-  #   gtk-module/sidebars.c: GTK 4.24 asks mutter to blur just the sidebar
-  #   (ext-background-effect-v1) from CSS (backdrop-filter: blur()).
-  # - With GNOME blurring popups too (it doesn't yet), drop Blur my Shell: the
-  #   top bar and dock show pre-blurred wallpapers (see workspace-colors'
-  #   wallpaperStrip.js).
-  # - Check that the rounded blur library still builds against mutter 51.
+  # Sidebars ask mutter to blur just what's behind them (see workspace-colors'
+  # stylesheets.nix). Blur my Shell blurs the shell's menus, notifications and
+  # OSDs, which GNOME doesn't yet; once it does, drop Blur my Shell: the top
+  # bar and dock show pre-blurred wallpapers (see workspace-colors'
+  # wallpaperStrip.ts).
   roundedBlur = pkgs.callPackage ../pkgs/gnome-rounded-blur.nix { };
-  # v78 (nixpkgs has 72) blurs menus, notifications and OSDs, and still supports
-  # GNOME 50. The patch keeps mutter painting below the windows it blurs behind.
+  # v78 (nixpkgs has 72) blurs menus, notifications and OSDs.
   blurMyShell = pkgs.gnomeExtensions.blur-my-shell.overrideAttrs (old: {
     version = "78";
     src = pkgs.fetchzip {
@@ -25,12 +16,24 @@ let
       hash = "sha256-HlaJCzOdjs7L/36tr54SEvulyqynNm0teatftZlpM+8=";
       stripRoot = false;
     };
-    patches = (old.patches or [ ]) ++ [ ../pkgs/blur-my-shell-paint-below.patch ];
   });
-  # Show every provider stacked in the menu instead of one tab at a time.
-  codexbarExtension = pkgs.gnomeExtensions.codexbar.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ../pkgs/codexbar-extension-stacked.patch ];
+  # Extensions whose releases stop at GNOME 50, let load on 51; drop each once
+  # its release lists 51.
+  forShell51 = extension: extension.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace metadata.json --replace-fail '"50"' '"50", "51"'
+    '';
   });
+  # Usage text (showInPanel, in dconf) sits on the left of the panel. GNOME 51
+  # dropped St.BoxLayout's vertical for orientation.
+  codexbarExtension = forShell51 (pkgs.gnomeExtensions.codexbar.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../pkgs/codexbar-extension-left.patch ];
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace extension.js \
+        --replace-fail 'vertical: true' 'orientation: Clutter.Orientation.VERTICAL' \
+        --replace-fail 'vertical: false' 'orientation: Clutter.Orientation.HORIZONTAL'
+    '';
+  }));
 in
 {
   imports = [ ./shell-theme.nix ./workspace-colors.nix ./login-background.nix ];
@@ -80,7 +83,7 @@ in
     gnomeExtensions.vitals
     gnomeExtensions.appindicator
     gnomeExtensions.gsconnect
-    gnomeExtensions.tailscale-status
+    (forShell51 gnomeExtensions.tailscale-status)
     codexbarExtension
     codexbar
   ];

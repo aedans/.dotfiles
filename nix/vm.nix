@@ -31,7 +31,12 @@ in
       # fullscreen guest gets the host screen's exact size (Ctrl+Alt+F leaves
       # fullscreen, Ctrl+Alt+G releases the mouse).
       qemu.options = [ "-vga none" "-device virtio-vga-gl" "-display gtk,gl=on,show-menubar=off" ];
-      sharedDirectories.journal = { source = "\${NIX_DISK_IMAGE%/*}/vm-journal"; target = "/mnt/journal"; };
+      # Shared directories are read-only unless writable.
+      sharedDirectories.journal = {
+        source = "\${NIX_DISK_IMAGE%/*}/vm-journal";
+        target = "/mnt/journal";
+        writable = true;
+      };
     };
 
     systemd.services.journal-to-host = {

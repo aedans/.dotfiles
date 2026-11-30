@@ -1,34 +1,49 @@
 import Clutter from 'gi://Clutter';
 import GDesktopEnums from 'gi://GDesktopEnums';
+import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {WORKSPACE_SPACING} from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 
-import {backgroundOf} from './backgrounds.js';
-import {schemeAt} from './schemes.js';
+import {backgroundOf, loadTexture, type Wallpaper} from './backgrounds.js';
+import {mapNonEmpty, type NonEmpty} from './nonEmpty.js';
 import {watchWorkspacePosition} from './position.js';
+import {forWorkspace} from './schemes.js';
 
 // A monitor's workspace wallpapers, blurred and darkened when built (see
 // default.nix), sliding past as the workspaces do, for the top bar and dock to
 // show through them in place of a live blur of what's behind them (see
-// panelBackdrop.js, dockBackdrop.js). Blur my Shell's live blur shows what's
+// panelBackdrop.ts, dockBackdrop.ts). Blur my Shell's live blur shows what's
 // behind them as it changes, so the overview opening, or a window closing,
 // swaps it within a couple of frames, and it takes a few more to settle, each
 // a jolt beside their own fades; it also blurs every frame anything behind
 // them moves. This shows no windows, so they're solid while one is behind them
-// (see windowCover.js, chrome.js).
+// (see windowCover.ts, chrome.ts).
 //
 // The strip's actor is clipped to where it's placed, showing the part of each
 // wallpaper there as if over the whole monitor; it takes no room in its
 // parent's layout. Between workspaces is the switch animation's own gap color.
 
-// Each workspace shown, as [index, offset], its offset from the monitor in
-// workspace widths (heights, laid out vertically). A switch straight to a
-// workspace further away (e.g. from the keyboard) slides it in beside the one
-// it leaves, as the shell does, the position passing through those between
-// while shown: jump, {from, to}.
-function placements(position, jump) {
+// setOrigin(x, y): where the actor is on the stage, as it moves.
+export type WallpaperStrip = {
+    actor: St.Widget;
+    setOrigin: (x: number, y: number) => void;
+    destroy: () => void;
+};
+
+type Monitor = (typeof Main.layoutManager.monitors)[number];
+
+// A workspace shown, and its offset from the monitor in workspace widths
+// (heights, laid out vertically).
+type Placement = [index: number, offset: number];
+
+// A switch straight to a workspace further away (e.g. from the keyboard) slides
+// it in beside the one it leaves, as the shell does, the position passing
+// through those between while shown.
+type Jump = {from: number; to: number};
+
+function placements(position: number, jump: Jump | null): Placement[] {
     if (jump) {
         const t = (position - jump.from) / (jump.to - jump.from);
         const direction = Math.sign(jump.to - jump.from);
@@ -38,12 +53,10 @@ function placements(position, jump) {
     return [[index, index - position], [index + 1, index + 1 - position]];
 }
 
-const between = (value, a, b) => (value - a) * (value - b) <= 0;
+const between = (value: number, a: number, b: number) => (value - a) * (value - b) <= 0;
 
-// monitorIndex: which monitor's wallpapers, as it changes. Returns {actor,
-// setOrigin, destroy}: setOrigin(x, y) is where the actor is on the stage, as
-// it moves.
-export function createWallpaperStrip(schemes, monitorIndex) {
+// monitorIndex: which monitor's wallpapers, as it changes.
+export function createWallpaperStrip(wallpapers: NonEmpty<Wallpaper>, monitorIndex: () => number): WallpaperStrip {
     const {layoutManager} = Main;
     const workspaces = global.workspace_manager;
     const actor = new St.Widget({
@@ -53,68 +66,78 @@ export function createWallpaperStrip(schemes, monitorIndex) {
         height: 0,
     });
 
-    // A background per scheme, loading from the start so that none waits for
-    // its image when first shown, and an actor showing it per workspace.
-    let monitor = null;
-    let backgrounds = [];
-    const wallpapers = new Map();
-    const build = () => {
-        wallpapers.forEach(wallpaper => wallpaper.destroy());
-        wallpapers.clear();
-        monitor = layoutManager.monitors[monitorIndex()] ?? null;
-        backgrounds = schemes.map(scheme => {
-            const {file, color} = backgroundOf(scheme, monitor, 'blurred');
-            const background = new Meta.Background({meta_display: global.display});
-            background.set_color(color);
-            if (file)
-                background.set_file(file, GDesktopEnums.BackgroundStyle.ZOOM);
-            return background;
-        });
-    };
-    const wallpaperFor = index => {
-        if (!wallpapers.has(index)) {
-            const wallpaper = new Meta.BackgroundActor({
-                meta_display: global.display,
-                monitor: monitor.index,
-                width: monitor.width,
-                height: monitor.height,
-            });
-            wallpaper.content.background = backgrounds[schemes.indexOf(schemeAt(schemes, index))];
-            actor.add_child(wallpaper);
-            wallpapers.set(index, wallpaper);
+    // A background per wallpaper, loading from the start so that none waits
+    // for its image when first shown, and an actor showing it per workspace.
+    // Loads for a monitor the strip no longer shows are cancelled.
+    let loading = new Gio.Cancellable();
+    const backgroundFor = (monitor: Monitor | null) => (wallpaper: Wallpaper) => {
+        const {file, color} = backgroundOf(wallpaper, monitor, 'blurred');
+        const background = new Meta.Background({meta_display: global.display});
+        background.set_color(color);
+        if (file) {
+            loadTexture(file, loading, ({texture, colorState}) =>
+                background.set_texture(texture, GDesktopEnums.BackgroundStyle.ZOOM, colorState));
         }
-        return wallpapers.get(index);
+        return background;
+    };
+    const currentMonitor = () => layoutManager.monitors[monitorIndex()] ?? null;
+    let monitor = currentMonitor();
+    let backgrounds = mapNonEmpty(wallpapers, backgroundFor(monitor));
+    const shownWallpapers = new Map<number, Meta.BackgroundActor>();
+    const rebuild = () => {
+        shownWallpapers.forEach(wallpaper => wallpaper.destroy());
+        shownWallpapers.clear();
+        loading.cancel();
+        loading = new Gio.Cancellable();
+        monitor = currentMonitor();
+        backgrounds = mapNonEmpty(wallpapers, backgroundFor(monitor));
+    };
+    const wallpaperFor = (index: number, on: Monitor) => {
+        const shown = shownWallpapers.get(index);
+        if (shown)
+            return shown;
+        const wallpaper = new Meta.BackgroundActor({
+            meta_display: global.display,
+            monitor: on.index,
+            width: on.width,
+            height: on.height,
+        });
+        const content = wallpaper.get_content();
+        if (content instanceof Meta.BackgroundContent)
+            content.background = forWorkspace(backgrounds, index);
+        actor.add_child(wallpaper);
+        shownWallpapers.set(index, wallpaper);
+        return wallpaper;
     };
 
     // Placed by translation, which moves them without a relayout, so that the
     // origin can follow the actor as it's painted.
-    let origin = [0, 0];
+    let origin: [number, number] = [0, 0];
     let position = workspaces.get_active_workspace_index();
-    let jump = null;
+    let jump: Jump | null = null;
     const place = () => {
         if (!monitor)
             return;
+        const on = monitor;
         const vertical = workspaces.layout_rows === -1;
         const rtl = Clutter.get_default_text_direction() === Clutter.TextDirection.RTL;
         const spacing = WORKSPACE_SPACING * St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const distance = (vertical ? monitor.height : monitor.width) + spacing;
+        const distance = (vertical ? on.height : on.width) + spacing;
         const shown = new Map(placements(position, jump).filter(([index, offset]) =>
             index >= 0 && index < workspaces.n_workspaces && Math.abs(offset) < 1));
-        wallpapers.forEach((wallpaper, index) => {
+        shownWallpapers.forEach((wallpaper, index) => {
             wallpaper.visible = shown.has(index);
         });
         shown.forEach((offset, index) => {
-            const wallpaper = wallpaperFor(index);
+            const wallpaper = wallpaperFor(index, on);
             const along = Math.round(offset * distance) * (rtl && !vertical ? -1 : 1);
             wallpaper.set_translation(
-                monitor.x - origin[0] + (vertical ? 0 : along),
-                monitor.y - origin[1] + (vertical ? along : 0),
+                on.x - origin[0] + (vertical ? 0 : along),
+                on.y - origin[1] + (vertical ? along : 0),
                 0);
             wallpaper.show();
         });
     };
-
-    build();
 
     const owner = {};
     // A switch activates the workspace it heads to before the position moves.
@@ -132,7 +155,7 @@ export function createWallpaperStrip(schemes, monitorIndex) {
         },
     });
     layoutManager.connectObject('monitors-changed', () => {
-        build();
+        rebuild();
         place();
     }, owner);
 
@@ -146,9 +169,9 @@ export function createWallpaperStrip(schemes, monitorIndex) {
         },
         destroy: () => {
             stopWatchingPosition();
+            loading.cancel();
             [workspaces, layoutManager].forEach(o => o.disconnectObject(owner));
             actor.destroy();
-            backgrounds = [];
         },
     };
 }

@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 
-dconf reset -f /
-
 set -e
 
 if [[ $# -eq 0 ]] ; then
@@ -9,12 +7,14 @@ if [[ $# -eq 0 ]] ; then
   exit 0
 fi
 
+dconf reset -f /
+
 sudo nixos-rebuild switch --flake .#$1 --impure
 
 nix-shell -p stow --command "stow . --no-folding"
 
 for in in /org/gnome/shell/ /org/gnome/desktop/ /org/gnome/mutter/; do
-    echo "Loading ${in} from /home/hans/.dotfiles/nix/de/dconf/${in////-}.nix"
+    echo "Loading ${in} from .config/dconf/${in////-}.txt"
     dconf load $in < .config/dconf/${in////-}.txt
 done
 

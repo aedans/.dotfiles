@@ -2,7 +2,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 
-import {schemeAt} from './schemes.js';
+import type {NonEmpty} from './nonEmpty.js';
+import {forWorkspace, type Scheme} from './schemes.js';
 
 // Tells GTK applications running the workspace-theme module, and Qt
 // applications running the workspace-theme plugin, which theme each of their
@@ -22,6 +23,12 @@ import {schemeAt} from './schemes.js';
 // windows, as they're shown. Windows on all workspaces, and processes without
 // the module or plugin, are left alone too.
 
+// The module's and plugin's D-Bus methods, each with its string arguments.
+type Call =
+    | {method: 'SetWindowTheme'; parameters: [path: string, theme: string]}
+    | {method: 'SetToplevelTheme'; parameters: [title: string, theme: string]}
+    | {method: 'SetProcessTheme'; parameters: [theme: string]};
+
 const OBJECT_PATH = '/org/hans/WorkspaceTheme';
 const INTERFACE = 'org.hans.WorkspaceTheme';
 const GTK_PROCESS_BUS_PREFIX = 'org.hans.WorkspaceTheme.P';
@@ -34,72 +41,83 @@ const TITLED_APPS = new Set(['qemu', 'nm-connection-editor', 'gsconnect',
     ...['startcenter', 'writer', 'calc', 'impress', 'draw', 'math', 'base']
         .map(component => `libreoffice-${component}`)]);
 
-function themeOf(schemes, window) {
+// The theme's name, or '' for none.
+function themeOf(schemes: NonEmpty<Scheme>, window: Meta.Window): string {
     const workspace = window.is_on_all_workspaces() ? null : window.get_workspace();
-    return workspace ? schemeAt(schemes, workspace.index()).theme ?? '' : '';
+    return workspace ? forWorkspace(schemes, workspace.index()).theme ?? '' : '';
 }
 
-function call(bus, method, parameters) {
-    Gio.DBus.session.call(bus, OBJECT_PATH, INTERFACE, method,
-        new GLib.Variant(`(${'s'.repeat(parameters.length)})`, parameters), null,
+function variantOf(parameters: Call['parameters']): GLib.Variant {
+    return parameters.length === 1
+        ? new GLib.Variant('(s)', parameters)
+        : new GLib.Variant('(ss)', parameters);
+}
+
+function call(bus: string, {method, parameters}: Call) {
+    const session = Gio.DBus.session;
+    session.call(bus, OBJECT_PATH, INTERFACE, method, variantOf(parameters), null,
         Gio.DBusCallFlags.NO_AUTO_START, -1, null,
-        (connection, result) => {
+        (_connection, result) => {
             try {
-                connection.call_finish(result);
+                session.call_finish(result);
             } catch {
                 // The process has no module, or no such window.
             }
         });
 }
 
-function sendTheme(window, theme) {
+function sendTheme(window: Meta.Window, theme: string) {
     const bus = window.get_gtk_unique_bus_name();
     const path = window.get_gtk_window_object_path();
     const pid = window.get_pid();
     const title = window.get_title() ?? '';
     if (window.get_client_type() === Meta.WindowClientType.X11 && window.decorated)
-        call(FRAMES_BUS, 'SetToplevelTheme', [title, theme]);
+        call(FRAMES_BUS, {method: 'SetToplevelTheme', parameters: [title, theme]});
     if (bus && path) {
-        call(bus, 'SetWindowTheme', [path, theme]);
+        call(bus, {method: 'SetWindowTheme', parameters: [path, theme]});
         return;
     }
     if (pid <= 0)
         return;
-    if (window.get_transient_for() || TITLED_APPS.has(window.get_wm_class()))
-        call(`${GTK_PROCESS_BUS_PREFIX}${pid}`, 'SetToplevelTheme', [title, theme]);
-    call(`${QT_PROCESS_BUS_PREFIX}${pid}`, 'SetToplevelTheme', [title, theme]);
+    if (window.get_transient_for() || TITLED_APPS.has(window.get_wm_class() ?? ''))
+        call(`${GTK_PROCESS_BUS_PREFIX}${pid}`, {method: 'SetToplevelTheme', parameters: [title, theme]});
+    call(`${QT_PROCESS_BUS_PREFIX}${pid}`, {method: 'SetToplevelTheme', parameters: [title, theme]});
 }
 
 // The process buses of an application's own window that GTK doesn't name,
 // whose new windows the shell can only name once they're shown.
-function unnamedProcessBuses(window) {
+function unnamedProcessBuses(window: Meta.Window): string[] {
     const pid = window.get_pid();
     if (window.get_gtk_window_object_path() || window.get_transient_for() || pid <= 0)
         return [];
     return [`${GTK_PROCESS_BUS_PREFIX}${pid}`, `${QT_PROCESS_BUS_PREFIX}${pid}`];
 }
 
-export function enableWindowThemes(schemes) {
+export function enableWindowThemes(schemes: NonEmpty<Scheme>): () => void {
     if (!schemes.some(s => s.theme !== undefined))
         return () => {};
 
     const owner = {};
-    const windows = new Set();
+    const windows = new Set<Meta.Window>();
     // Process buses told a theme, to clear when disabled.
-    const processes = new Set();
+    const processes = new Set<string>();
     const updateProcess = () => {
         const window = global.display.focus_window;
         for (const bus of window ? unnamedProcessBuses(window) : []) {
             processes.add(bus);
-            call(bus, 'SetProcessTheme', [themeOf(schemes, window)]);
+            call(bus, {method: 'SetProcessTheme', parameters: [themeOf(schemes, window)]});
         }
     };
-    const update = window => {
+    const update = (window: Meta.Window) => {
         sendTheme(window, themeOf(schemes, window));
         if (window === global.display.focus_window)
             updateProcess();
     };
-    const track = window => {
+    const updateTitled = (window: Meta.Window) => {
+        if (!window.get_gtk_window_object_path())
+            update(window);
+    };
+    const track = (window: Meta.Window) => {
         windows.add(window);
         window.connectObject(
             'workspace-changed', () => update(window),
@@ -109,18 +127,9 @@ export function enableWindowThemes(schemes) {
             // arrive after its title, deciding whether it's named by title at
             // all: Electron's dialogs on Wayland get their parent once it's
             // exported to them, after they're shown.
-            'notify::title', () => {
-                if (!window.get_gtk_window_object_path())
-                    update(window);
-            },
-            'notify::transient-for', () => {
-                if (!window.get_gtk_window_object_path())
-                    update(window);
-            },
-            'notify::wm-class', () => {
-                if (!window.get_gtk_window_object_path())
-                    update(window);
-            },
+            'notify::title', () => updateTitled(window),
+            'notify::transient-for', () => updateTitled(window),
+            'notify::wm-class', () => updateTitled(window),
             'unmanaged', () => {
                 window.disconnectObject(owner);
                 windows.delete(window);
@@ -129,10 +138,10 @@ export function enableWindowThemes(schemes) {
     };
 
     global.display.connectObject(
-        'window-created', (display, window) => track(window),
+        'window-created', (_display: Meta.Display, window: Meta.Window) => track(window),
         'notify::focus-window', updateProcess,
         owner);
-    global.get_window_actors().forEach(actor => track(actor.meta_window));
+    global.get_window_actors().forEach(actor => actor.meta_window && track(actor.meta_window));
     updateProcess();
 
     return () => {
@@ -141,6 +150,6 @@ export function enableWindowThemes(schemes) {
             window.disconnectObject(owner);
             sendTheme(window, '');
         });
-        processes.forEach(bus => call(bus, 'SetProcessTheme', ['']));
+        processes.forEach(bus => call(bus, {method: 'SetProcessTheme', parameters: ['']}));
     };
 }

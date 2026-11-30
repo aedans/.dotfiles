@@ -1,21 +1,35 @@
 import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {fieldOfAll} from './schemes.js';
+import type {Wallpaper} from './backgrounds.js';
+import type {NonEmpty} from './nonEmpty.js';
 import {createWallpaperStrip} from './wallpaperStrip.js';
 
 // What the top bar shows through it while translucent: its monitor's
-// wallpapers (see wallpaperStrip.js). They're shown while the bar is, except
+// wallpapers (see wallpaperStrip.ts). They're shown while the bar is, except
 // on the lock screen, whose own background is behind the bar.
 
-// onChange: whenever it's shown or hidden. Returns {shown, destroy}.
-export function showPanelBackdrop(schemes, {onChange}) {
-    if (!fieldOfAll(schemes, 'background'))
+export type PanelBackdrop = {
+    shown: () => boolean;
+    destroy: () => void;
+};
+
+export type PanelBackdropHandlers = {
+    // Whenever it's shown or hidden.
+    onChange: () => void;
+};
+
+// wallpapers: null shows none.
+export function showPanelBackdrop(
+    wallpapers: NonEmpty<Wallpaper> | null,
+    {onChange}: PanelBackdropHandlers,
+): PanelBackdrop {
+    if (!wallpapers)
         return {shown: () => false, destroy: () => {}};
 
     const {layoutManager} = Main;
     const {panelBox} = layoutManager;
-    const strip = createWallpaperStrip(schemes, () => layoutManager.primaryIndex);
+    const strip = createWallpaperStrip(wallpapers, () => layoutManager.primaryIndex);
     strip.actor.add_constraint(new Clutter.BindConstraint({
         source: panelBox,
         coordinate: Clutter.BindCoordinate.ALL,
