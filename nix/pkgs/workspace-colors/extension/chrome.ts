@@ -28,9 +28,9 @@ import {coversArea, coversPanel, watchWindowCover, type Area} from './windowCove
 // is solid while a window is behind it on its workspace (the dock, on the
 // workspace being headed to; see windowCover.ts), so a switch carries its
 // opacity along with its color. As the overview shows, following its own
-// progress (gestures included), the top bar turns solid where it meets the
-// overview's background, and the dock's wallpapers give way to that
-// background.
+// progress (gestures included), the top bar turns into the overview's
+// background, fading with it rather than sliding, and the dock's wallpapers
+// give way to that background.
 
 // What this uses of a dash-to-dock dock, whose container is a child of the
 // shell's UI group: its dash and the dash's background.
@@ -99,8 +99,11 @@ export function enableChrome(schemes: NonEmpty<Scheme>, watchFade: WatchSchemeFa
     const panel = showPanelColors(panelColors, index =>
         backdrop.shown() && !coversPanel(index) ? BLURRED_OPACITY : 1);
     const paintOverview = () => {
-        if (weights)
-            Main.layoutManager.overviewGroup.set_background_color(coglColor(blend(panelColors, weights)));
+        if (!weights)
+            return;
+        const color = blend(panelColors, weights);
+        Main.layoutManager.overviewGroup.set_background_color(coglColor(color));
+        panel.setOverviewColor(color);
     };
 
     // Each dock, by its container.
