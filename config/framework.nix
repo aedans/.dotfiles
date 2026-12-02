@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ ... }:
 
 {
   imports = [
@@ -15,6 +15,12 @@
   services.fprintd.enable = true;
 
   # A fingerprint login gives PAM no password to unlock the login keyring with,
-  # so GDM login is password-only; the lock screen, sudo and polkit keep fingerprint.
-  security.pam.services.gdm-fingerprint.enable = lib.mkForce false;
+  # so the greeter is password-only. The lock screen runs the same
+  # gdm-fingerprint PAM service, so it stays installed; only the greeter's
+  # dconf turns fingerprint off.
+  programs.dconf.profiles.gdm.databases = [
+    {
+      settings."org/gnome/login-screen".enable-fingerprint-authentication = false;
+    }
+  ];
 }
