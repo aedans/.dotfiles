@@ -5,6 +5,7 @@ import type {Weights} from './color.js';
 import type {NonEmpty} from './nonEmpty.js';
 import {watchWorkspacePosition} from './position.js';
 import type {Scheme} from './schemes.js';
+import {share} from './shared.js';
 
 // The colors of what stays on screen while workspaces slide (the dock, the
 // cursor, the overview's background; the top bar's slide instead, see
@@ -14,7 +15,8 @@ import type {Scheme} from './schemes.js';
 // switch starts. What's shown is a blend of schemes, as a weight per scheme: a new heading
 // fades on from whatever blend is showing, without passing through the
 // workspaces in between. GTK applications fade the same way (see
-// stylesheets.nix and gtk-module/terminal.c).
+// stylesheets.nix and gtk-module/terminal.c). Everything that fades watches
+// the same fade (see shared.ts), so a switch runs one timeline.
 
 export type FadeHandlers = {
     // Each blend shown, starting with the scheme of the workspace the shell
@@ -22,19 +24,35 @@ export type FadeHandlers = {
     onFade: (weights: Weights) => void;
 };
 
+// Watches the fade until the returned function is called.
+export type WatchSchemeFade = (handlers: FadeHandlers) => () => void;
+
+type FadeEvent = {kind: 'fade'; weights: Weights};
+
 export const FADE_TIME = WINDOW_ANIMATION_TIME;
 
 function only(length: number, index: number): Weights {
     return Array.from({length}, (_, i) => (i === index ? 1 : 0));
 }
 
+function same(a: Weights, b: Weights): boolean {
+    return a.length === b.length && a.every((w, i) => w === b[i]);
+}
+
 function mix(from: Weights, to: Weights, t: number): Weights {
     return from.map((w, i) => w + ((to[i] ?? w) - w) * t);
 }
 
-export function watchSchemeFade(schemes: NonEmpty<Scheme>, {onFade}: FadeHandlers): () => void {
+export function createSchemeFade(schemes: NonEmpty<Scheme>): WatchSchemeFade {
+    const watch = share<FadeEvent>(emit => fadeSchemes(schemes, weights => emit({kind: 'fade', weights})));
+    return ({onFade}) => watch(({weights}) => onFade(weights));
+}
+
+function fadeSchemes(schemes: NonEmpty<Scheme>, onFade: (weights: Weights) => void): () => void {
     let shown: Weights | null = null;
     const show = (weights: Weights) => {
+        if (shown && same(shown, weights))
+            return;
         shown = weights;
         onFade(weights);
     };

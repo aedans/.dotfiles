@@ -5,7 +5,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {wallpapersOf} from './backgrounds.js';
 import {blend, coglColor, rgb, type Weights} from './color.js';
 import {showDockBackdrop, type DockBackdrop} from './dockBackdrop.js';
-import {FADE_TIME, watchSchemeFade} from './fade.js';
+import {FADE_TIME, type WatchSchemeFade} from './fade.js';
 import {mapNonEmpty, type NonEmpty} from './nonEmpty.js';
 import {showPanelBackdrop} from './panelBackdrop.js';
 import {showPanelColors} from './panelColors.js';
@@ -82,7 +82,7 @@ function colorizeEffect(background: St.Widget): Clutter.ColorizeEffect {
     return created;
 }
 
-export function enableChrome(schemes: NonEmpty<Scheme>): () => void {
+export function enableChrome(schemes: NonEmpty<Scheme>, watchFade: WatchSchemeFade): () => void {
     const panelColors = mapNonEmpty(schemes, s => rgb(s.panel));
     const dockColors = schemes.map(s => rgb(s.dock));
     const wallpapers = wallpapersOf(schemes);
@@ -120,10 +120,13 @@ export function enableChrome(schemes: NonEmpty<Scheme>): () => void {
         if (target === dock.target)
             return;
         dock.target = target;
+        dock.backdrop?.setDrawn(true);
         dock.background.ease({
             opacity: target,
             duration: FADE_TIME,
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            // Also run as a newer ease interrupts it, part way there.
+            onComplete: () => dock.backdrop?.setDrawn(dock.background.opacity !== 255),
         });
     });
     const fadeDockBackdrops = () => docks.forEach(dock => {
@@ -159,6 +162,7 @@ export function enableChrome(schemes: NonEmpty<Scheme>): () => void {
         container.connectObject('destroy', () => docks.delete(container), owner);
         dock.target = dockTarget(container, dock);
         dock.background.opacity = dock.target;
+        dockBackdrop?.setDrawn(dock.target !== 255);
         paintDock(dock);
         fadeDockBackdrops();
     };
@@ -173,7 +177,7 @@ export function enableChrome(schemes: NonEmpty<Scheme>): () => void {
     // Dash-to-dock recreates its docks on some of its settings changes.
     Main.uiGroup.connectObject('child-added', (_group: Clutter.Actor, child: Clutter.Actor) => watchIfDock(child), owner);
 
-    const stopWatching = watchSchemeFade(schemes, {
+    const stopWatching = watchFade({
         onFade: w => {
             weights = w;
             paint();

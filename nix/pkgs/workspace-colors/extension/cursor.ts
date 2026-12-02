@@ -1,7 +1,7 @@
 import type Gio from 'gi://Gio';
 
 import {blend, coglColor, rgb} from './color.js';
-import {watchSchemeFade} from './fade.js';
+import type {WatchSchemeFade} from './fade.js';
 import type {NonEmpty} from './nonEmpty.js';
 import {fieldOfAll, type Scheme} from './schemes.js';
 
@@ -20,7 +20,7 @@ function readAccent(dir: Gio.File): string {
     return accent;
 }
 
-export function enableCursor(dir: Gio.File, schemes: NonEmpty<Scheme>): () => void {
+export function enableCursor(dir: Gio.File, schemes: NonEmpty<Scheme>, watchFade: WatchSchemeFade): () => void {
     const cursors = fieldOfAll(schemes, 'cursor');
     if (!cursors)
         return () => {};
@@ -28,7 +28,7 @@ export function enableCursor(dir: Gio.File, schemes: NonEmpty<Scheme>): () => vo
     const accent = coglColor(rgb(readAccent(dir)));
     const colors = cursors.map(rgb);
     const tracker = global.backend.get_cursor_tracker();
-    const stopWatching = watchSchemeFade(schemes, {
+    const stopWatching = watchFade({
         onFade: weights => tracker.set_recolor(accent, coglColor(blend(colors, weights))),
     });
 

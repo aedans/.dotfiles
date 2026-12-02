@@ -3,6 +3,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {enableBackgrounds} from './backgrounds.js';
 import {enableChrome} from './chrome.js';
 import {enableCursor} from './cursor.js';
+import {createSchemeFade} from './fade.js';
 import {readSchemes} from './schemes.js';
 import {enableShellTheme} from './shellTheme.js';
 import {enableWindowThemes} from './windowThemes.js';
@@ -15,10 +16,11 @@ export default class WorkspaceColors extends Extension {
 
     override enable() {
         const schemes = readSchemes(this.dir);
+        const watchFade = createSchemeFade(schemes);
         this.disablers = [
             enableBackgrounds(schemes),
-            enableChrome(schemes),
-            enableCursor(this.dir, schemes),
+            enableChrome(schemes, watchFade),
+            enableCursor(this.dir, schemes, watchFade),
             enableShellTheme(schemes),
             enableWindowThemes(schemes),
         ];

@@ -11,9 +11,12 @@ import {createWallpaperStrip} from './wallpaperStrip.js';
 // monitor's wallpapers (see wallpaperStrip.ts), rounded like the background
 // and following it as the dock slides in and out.
 
-// The actor's opacity is the backdrop's.
+// The actor's opacity is the backdrop's. setDrawn(false) stops drawing it
+// (and following the dock) while the background over it is solid, where it
+// can't be seen.
 export type DockBackdrop = {
     actor: Clutter.Actor;
+    setDrawn: (drawn: boolean) => void;
     destroy: () => void;
 };
 
@@ -124,7 +127,7 @@ export function showDockBackdrop(
     // frame, after it's slid; following it there places the wallpapers for the
     // same frame.
     const follow = () => {
-        if (!actor.is_mapped())
+        if (!strip.actor.visible || !actor.is_mapped())
             return;
         const [x, y] = actor.get_transformed_position();
         strip.setOrigin(x, y);
@@ -148,5 +151,12 @@ export function showDockBackdrop(
     // Dash-to-dock destroys its docks on some of its settings changes.
     actor.connectObject('destroy', destroy, owner);
 
-    return {actor, destroy};
+    return {
+        actor,
+        setDrawn: drawn => {
+            strip.actor.visible = drawn;
+            corners.enabled = drawn;
+        },
+        destroy,
+    };
 }
