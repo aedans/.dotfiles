@@ -2,14 +2,15 @@
  * theme, which shellTheme.ts gives the shell. */
 
 /* While a theme change is in flight, every widget crossfades to its new
- * colors as long as the top bar's and GTK applications' fades take (see
+ * colors as long as the dock's and GTK applications' fades take (see
  * fade.ts); otherwise their own transitions (hover etc.) are kept. */
 .ws-animating * {
   transition-duration: 250ms;
 }
 
-/* Painted by chrome.ts as their actors' background colors. St's transition
- * is off: it would crossfade the style set once. */
+/* Clear over panelColors.ts's colors, and painted by chrome.ts as its actor's
+ * background color. St's transition is off: it would crossfade the style set
+ * once. */
 #panel,
 #overviewGroup {
   background-color: transparent;

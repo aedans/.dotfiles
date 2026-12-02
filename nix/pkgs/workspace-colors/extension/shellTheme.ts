@@ -11,7 +11,7 @@ import {forWorkspace, type Scheme} from './schemes.js';
 // all of them: stylesheet.css gives each class its theme's tint and accent,
 // which St applies to every color below it (see patches/st-tint.patch). The
 // class changes as the position heads for a workspace, and the change
-// crossfades with the top bar's (see fade.ts) while ws-animating is set.
+// crossfades with the dock's (see fade.ts) while ws-animating is set.
 
 const ANIMATING_CLASS = 'ws-animating';
 // Longer than the crossfade, so it finishes before ws-animating is dropped.

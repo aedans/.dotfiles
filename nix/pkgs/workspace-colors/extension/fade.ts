@@ -6,8 +6,9 @@ import type {NonEmpty} from './nonEmpty.js';
 import {watchWorkspacePosition} from './position.js';
 import type {Scheme} from './schemes.js';
 
-// The colors of what stays on screen while workspaces slide (the top bar, the
-// dock, the cursor) fade together to the scheme of the workspace they're
+// The colors of what stays on screen while workspaces slide (the dock, the
+// cursor, the overview's background; the top bar's slide instead, see
+// panelColors.ts) fade together to the scheme of the workspace they're
 // heading to, as long as the slide and eased like it. The fade keeps its own
 // time rather than following the slide's position, which jumps about as a
 // switch starts. What's shown is a blend of schemes, as a weight per scheme: a new heading
