@@ -14,6 +14,22 @@
 
   boot.kernelPackages = pkgs.linuxPackages_6_18;
 
+  # Secrets needs pykcs11, whose SWIG interface returns PyInt_FromLong, which
+  # SWIG 4.5 no longer defines for Python 3.
+  nixpkgs.overlays = [
+    (final: prev: {
+      pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+        (pyFinal: pyPrev: {
+          pykcs11 = pyPrev.pykcs11.overridePythonAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace src/pykcs11.i --replace-fail PyInt_FromLong PyLong_FromLong
+            '';
+          });
+        })
+      ];
+    })
+  ];
+
   users.extraGroups.vboxusers.members = [ "hans" ];
   users.users.hans = {
     isNormalUser = true;
@@ -25,8 +41,7 @@
       vscode
       jetbrains.idea
       discord
-      # 26.11's pykcs11 fails to build with Python 3.14 (PyInt_FromLong)
-      pkgs-unstable.gnome-secrets
+      gnome-secrets
       git
       gh
       python3

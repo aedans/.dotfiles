@@ -1,4 +1,4 @@
-{ config, pkgs-unstable, ... }:
+{ config, ... }:
 {
   services.xserver.videoDrivers = [ "nvidia" ];
 
@@ -15,7 +15,7 @@
 
     nvidiaSettings = true;
 
-    package = (pkgs-unstable.linuxKernel.packagesFor config.boot.kernelPackages.kernel).nvidiaPackages.stable;
+    package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
 
   hardware.nvidia-container-toolkit.enable = true;
