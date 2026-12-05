@@ -69,4 +69,6 @@
     "window.menuStyle": "custom",
     "workbench.experimental.modernUI": false,
     "accessibility.signals.clear": { "sound": "off" },
+    "accessibility.signals.terminalCommandFailed": { "sound": "off" },
+    "editor.accessibilitySupport": "off",
 }
