@@ -67,4 +67,6 @@
         "**/.forgejo/workflows/*.yaml"
     ],
     "window.menuStyle": "custom",
+    "workbench.experimental.modernUI": false,
+    "accessibility.signals.clear": { "sound": "off" },
 }
