@@ -1,0 +1,150 @@
+diff --git a/src/ui/mod.rs b/src/ui/mod.rs
+index 7ef3eb6..9cb1077 100644
+--- a/src/ui/mod.rs
++++ b/src/ui/mod.rs
+@@ -349,12 +349,7 @@ impl DeviceView {
+         let title_dot = status_dot();
+         let title_name = gtk::Label::builder()
+             .label("Roku")
+-            .wrap(true)
+-            .wrap_mode(gtk::pango::WrapMode::WordChar)
+-            .lines(2)
+             .ellipsize(gtk::pango::EllipsizeMode::End)
+-            .justify(gtk::Justification::Center)
+-            .max_width_chars(22)
+             .css_classes(["device-name"])
+             .build();
+         let title = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+@@ -1322,54 +1317,28 @@ impl AppTile {
+     }
+ }
+ 
+-/// Roam palette. Light follows libadwaita surfaces; `.dark` (toggled from
+-/// AdwStyleManager) switches to Roam's charcoal. Tiles sit just off the
+-/// ground with a hairline edge, glyphs in Roku purple, Power filled coral.
++/// Drawn from libadwaita's named colors, so the system theme applies. Tiles
++/// sit on the view color with a hairline edge, glyphs in the accent color,
++/// Power filled destructive.
+ pub const CSS: &str = r#"
+-.remote-window { background-color: @window_bg_color; }
+-.remote-window.dark { background-color: #1f2124; color: #e4e5e7; }
+-/* Dark = Roam charcoal everywhere, not Adwaita's #222226 family: the named
+-   colours cascade to the header menu popover, the shortcuts / about dialogs
+-   (bottom sheets inside this window) and any stock widget. */
+-.remote-window.dark {
+-  --window-bg-color: #1f2124;
+-  --window-fg-color: #e4e5e7;
+-  --view-bg-color: #1a1c1f;
+-  --view-fg-color: #e4e5e7;
+-  --headerbar-bg-color: #1f2124;
+-  --headerbar-fg-color: #e4e5e7;
+-  --headerbar-backdrop-color: #1f2124;
+-  --popover-bg-color: #2a2c30;
+-  --popover-fg-color: #e4e5e7;
+-  --dialog-bg-color: #26282c;
+-  --dialog-fg-color: #e4e5e7;
+-  --sheet-bg-color: #26282c;
+-  --sheet-fg-color: #e4e5e7;
+-  --card-bg-color: #2c2e32;
+-  --card-fg-color: #e4e5e7;
+-  --thumbnail-bg-color: #2c2e32;
+-  --accent-bg-color: #7c4dff;
+-  --accent-color: #b594ff;
+-}
++.remote-window { background-color: var(--window-bg-color); }
+ .remote-window headerbar { background: none; box-shadow: none; }
+ 
+ .status-dot {
+   min-width: 9px;
+   min-height: 9px;
+   border-radius: 999px;
+-  background-color: @error_color;
++  background-color: var(--error-color);
+   transition: background-color 200ms;
+ }
+-.status-dot.online { background-color: #2fb555; }
+-.dark .status-dot.online { background-color: #35cd54; }
++.status-dot.online { background-color: var(--success-color); }
+ .device-name { font-weight: 700; font-size: 13px; }
+ 
+ .device-card {
+   padding: 10px 14px;
+   border-radius: 12px;
+-  background-color: #ebebef;
++  background-color: var(--card-bg-color);
+ }
+-.dark .device-card { background-color: #2c2e32; }
+ .card-icon { color: alpha(currentColor, 0.85); }
+ .card-name { font-weight: 700; font-size: 14px; }
+ .card-status { font-size: 12px; opacity: 0.75; }
+@@ -1381,42 +1350,31 @@ pub const CSS: &str = r#"
+   border: none;
+   text-shadow: none;
+ }
++.tile, entry.tv-entry, .channel-frame {
++  background-color: var(--view-bg-color);
++  box-shadow: inset 0 0 0 1px var(--border-color);
++}
+ .tile {
+   padding: 0;
+   border-radius: 10px;
+   outline: none;
+-  background-color: #f0f0f3;
+-  box-shadow: inset 0 0 0 1px #d8d8de;
+-  color: #6a35d4;
+-}
+-.tile:hover { background-color: #e7e7ec; }
+-.tile:active { background-color: #dcdce3; }
+-.dark .tile {
+-  background-color: #1a1c1f;
+-  box-shadow: inset 0 0 0 1px #33373c;
+-  color: #9b6dff;
++  color: var(--accent-color);
+ }
+-.dark .tile:hover { background-color: #24272b; }
+-.dark .tile:active { background-color: #2d3136; }
++.tile:hover { background-color: mix(var(--view-bg-color), var(--view-fg-color), 0.06); }
++.tile:active { background-color: mix(var(--view-bg-color), var(--view-fg-color), 0.12); }
+ .remote-window .tile.power {
+-  background-color: #f2403f;
++  background-color: var(--destructive-bg-color);
+   box-shadow: none;
+-  color: #ffffff;
++  color: var(--destructive-fg-color);
+ }
+-.remote-window .tile.power:hover { background-color: #ff5452; }
+-.remote-window .tile.power:active { background-color: #d63232; }
++.remote-window .tile.power:hover { background-color: mix(var(--destructive-bg-color), white, 0.1); }
++.remote-window .tile.power:active { background-color: mix(var(--destructive-bg-color), black, 0.15); }
+ .tile-text { font-size: 14px; font-weight: 500; }
+ .toast-title { font-weight: 700; }
+ 
+ entry.tv-entry {
+   min-height: 34px;
+   border-radius: 10px;
+-  background-color: #f0f0f3;
+-  box-shadow: inset 0 0 0 1px #d8d8de;
+-}
+-.dark entry.tv-entry {
+-  background-color: #1a1c1f;
+-  box-shadow: inset 0 0 0 1px #33373c;
+ }
+ 
+ flowbox.channels > flowboxchild { padding: 0; }
+@@ -1426,15 +1384,7 @@ button.channel {
+   box-shadow: none;
+   border-radius: 10px;
+ }
+-.channel-frame {
+-  border-radius: 10px;
+-  background-color: #f0f0f3;
+-  box-shadow: inset 0 0 0 1px #d8d8de;
+-}
+-.dark .channel-frame {
+-  background-color: #1a1c1f;
+-  box-shadow: inset 0 0 0 1px #33373c;
+-}
++.channel-frame { border-radius: 10px; }
+ .channel-placeholder { color: alpha(currentColor, 0.7); }
+ button.channel:hover .channel-frame { filter: brightness(1.08); }
+ button.channel:active .channel-frame { filter: brightness(0.9); }

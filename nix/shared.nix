@@ -66,6 +66,7 @@
       pkgs-llm-agents.pi
       pkgs-llm-agents.claude-code
       (callPackage ./pkgs/mtgo { inherit (pkgs-wine) wineWow64Packages; })
+      (callPackage ./pkgs/roku-remote.nix { })
     ];
   };
 
