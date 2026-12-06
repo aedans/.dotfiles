@@ -58,8 +58,9 @@ export function createWorkspaceStrip(
 ): WorkspaceStrip {
     const {layoutManager} = Main;
     const workspaces = global.workspace_manager;
+    // GObject rejects an undefined property, so it's left out when not given.
     const actor = new St.Widget({
-        style_class: styleClass,
+        ...(styleClass === undefined ? {} : {style_class: styleClass}),
         clip_to_allocation: true,
         width: 0,
         height: 0,
