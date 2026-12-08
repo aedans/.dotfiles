@@ -61,7 +61,6 @@
       imagemagick
       networkmanagerapplet
       (olympus.override { celesteWrapper = "steam-run"; })
-      pkgs-unstable.lmstudio
       pkgs-llm-agents.dsh
       pkgs-llm-agents.pi
       pkgs-llm-agents.claude-code
