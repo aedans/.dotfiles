@@ -56,15 +56,15 @@ function dockPartsOf(actor: Clutter.Actor): DockParts | null {
     return background instanceof St.Widget ? {dash, background} : null;
 }
 
-// The dock's monitor, and where on the stage it shows, which change as
-// dash-to-dock moves it.
+// The dock's monitor, and where on the stage it shows (its private
+// _staticBox), which change as dash-to-dock moves it.
 function dockMonitor(container: Clutter.Actor): number | null {
     const index: unknown = Reflect.get(container, 'monitorIndex');
     return typeof index === 'number' ? index : null;
 }
 
 function dockArea(container: Clutter.Actor): Area | null {
-    const box: unknown = Reflect.get(container, 'staticBox');
+    const box: unknown = Reflect.get(container, '_staticBox');
     if (typeof box !== 'object' || box === null)
         return null;
     const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map(side => Reflect.get(box, side));
