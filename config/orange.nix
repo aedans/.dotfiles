@@ -12,6 +12,15 @@
 
   networking.hostName = "orange";
 
+  # Serves models remotely, so never suspend or hibernate (including GDM/GNOME idle)
+  systemd.sleep.settings.Sleep = {
+    AllowSuspend = "no";
+    AllowHibernation = "no";
+    AllowHybridSleep = "no";
+    AllowSuspendThenHibernate = "no";
+  };
+  services.displayManager.gdm.autoSuspend = false;
+
   # Shrink ext4's root-reserved space on / from the default 5% (~42G) to 1%
   systemd.services.root-reserved-blocks = {
     description = "Set ext4 reserved blocks on / to 1%";
