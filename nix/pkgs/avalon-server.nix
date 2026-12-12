@@ -49,9 +49,10 @@ writeShellApplication {
       *Qwen4*) export GGML_CUDA_MOE_CACHE_MIN_EXPERT_KB=''${GGML_CUDA_MOE_CACHE_MIN_EXPERT_KB:-256} ;;
     esac
 
-    # A scope that never swaps: the kernel takes the page cache instead of the experts
+    # A scope that never swaps: the kernel takes the page cache instead of the experts.
+    # A systemd service (INVOCATION_ID) sets MemorySwapMax itself.
     run=()
-    systemd-run --user --scope -q -p MemorySwapMax=0 true 2>/dev/null \
+    [ -z "''${INVOCATION_ID:-}" ] && systemd-run --user --scope -q -p MemorySwapMax=0 true 2>/dev/null \
       && run=(systemd-run --user --scope -q -p MemorySwapMax=0)
 
     exec "''${run[@]}" ${avalon}/bin/llama-server "''${args[@]}" "$@"

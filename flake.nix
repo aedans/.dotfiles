@@ -78,6 +78,7 @@
         };
         pkgs-llm-agents = llm-agents.packages.${system};
         pkgs-wine = import nixpkgs-wine { inherit system; };
+        avalon-server = inputs.self.packages.${system}.avalon;
       };
 
       system = "x86_64-linux";
